@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Test Runner</title>
+  <style>
+    /* =====================================================================
+       Estilos globales y variables de tema oscuro minimalista
+       ===================================================================== */
+    :root {
+      --bg-page: #0f172a;
+      --bg-card: #1e293b;
+      --bg-canvas: #0b1120;
+      --border: #334155;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --danger: #f43f5e;
+      --ground: #334155;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      user-select: none;
+    }
+
+    .app-container {
+      width: 100%;
+      max-width: 760px;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* =====================================================================
+       Encabezado: Título, puntuaciones y botón de sonido
+       ===================================================================== */
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .title-group h1 {
+      font-size: 1.5rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .badge {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+
+    .stats-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .score-pill {
+      background: var(--bg-canvas);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      min-width: 82px;
+    }
+
+    .score-label {
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    .score-value {
+      font-size: 1.05rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-main);
+    }
+
+    .icon-btn {
+      background: var(--bg-canvas);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .icon-btn:hover {
+      background: #172554;
+      border-color: var(--accent);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* =====================================================================
+       Área del juego (Canvas responsivo)
+       ===================================================================== */
+    .canvas-wrapper {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 7;
+      min-height: 220px;
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Capa de mensaje superpuesta (Inicio / Game Over) */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 16px;
+      background: rgba(11, 17, 32, 0.55);
+      backdrop-filter: blur(3px);
+      transition: opacity 0.2s ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .overlay h2 {
+      font-size: 1.4rem;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+
+    .overlay p {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      margin-bottom: 14px;
+    }
+
+    /* =====================================================================
+       Controles inferiores y ayuda
+       ===================================================================== */
+    .footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .primary-btn {
+      background: linear-gradient(135deg, #38bdf8, #0284c7);
+      color: #082f49;
+      border: none;
+      border-radius: 10px;
+      padding: 11px 22px;
+      font-size: 0.95rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(14, 165, 233, 0.28);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .primary-btn:hover {
+      filter: brightness(1.08);
+    }
+
+    .primary-btn:active {
+      transform: translateY(1px) scale(0.98);
+    }
+
+    .hint {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    kbd {
+      background: var(--bg-canvas);
+      border: 1px solid var(--border);
+      border-bottom-width: 2px;
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-size: 0.78rem;
+      font-family: inherit;
+      color: var(--text-main);
+    }
+
+    @media (max-width: 520px) {
+      .app-container {
+        padding: 14px;
+      }
+      .title-group h1 {
+        font-size: 1.25rem;
+      }
+      .canvas-wrapper {
+        aspect-ratio: 4 / 3;
+      }
+      .footer {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .primary-btn {
+        width: 100%;
+      }
+      .hint {
+        justify-content: center;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app-container">
+    <!-- Encabezado con título, marcadores y botón de audio -->
+    <header class="header">
+      <div class="title-group">
+        <h1>Test Runner <span class="badge">v1.0</span></h1>
+      </div>
+
+      <div class="stats-bar">
+        <div class="score-pill" aria-live="polite">
+          <span class="score-label">Puntos</span>
+          <span class="score-value" id="scoreDisplay">0</span>
+        </div>
+        <div class="score-pill">
+          <span class="score-label">Récord</span>
+          <span class="score-value" id="highScoreDisplay">0</span>
+        </div>
+        <button id="soundToggleBtn" class="icon-btn" type="button" aria-label="Silenciar o activar sonido" title="Sonido">
+          <span id="soundIcon">🔊</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Lienzo del juego -->
+    <section class="canvas-wrapper" id="gameContainer" aria-label="Área del juego">
+      <canvas id="gameCanvas"></canvas>
+
+      <div class="overlay" id="overlay">
+        <h2 id="overlayTitle">¿Listo para probar?</h2>
+        <p id="overlaySubtitle">Salta los obstáculos geométricos y evita chocar.</p>
+      </div>
+    </section>
+
+    <!-- Controles principales fuera del canvas -->
+    <footer class="footer">
+      <button id="startBtn" class="primary-btn" type="button">Iniciar juego</button>
+      <div class="hint">
+        Controles: <kbd>Espacio</kbd> / <kbd>↑</kbd> o toque en pantalla para saltar
+      </div>
+    </footer>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* ===================================================================
+         Referencias del DOM
+         =================================================================== */
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+      const gameContainer = document.getElementById("gameContainer");
+      const scoreDisplay = document.getElementById("scoreDisplay");
+      const highScoreDisplay = document.getElementById("highScoreDisplay");
+      const startBtn = document.getElementById("startBtn");
+      const soundToggleBtn = document.getElementById("soundToggleBtn");
+      const soundIcon = document.getElementById("soundIcon");
+      const overlay = document.getElementById("overlay");
+      const overlayTitle = document.getElementById("overlayTitle");
+      const overlaySubtitle = document.getElementById("overlaySubtitle");
+
+      /* ===================================================================
+         Sistema de sonido ligero con Web Audio API (sin archivos externos)
+         =================================================================== */
+      let soundEnabled = true;
+      let audioCtx = null;
+
+      function ensureAudioContext() {
+        try {
+          if (!audioCtx) {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (AudioContextClass) {
+              audioCtx = new AudioContextClass();
+            }
+          }
+          if (audioCtx && audioCtx.state === "suspended") {
+            audioCtx.resume();
+          }
+        } catch (err) {
+          // Si el navegador bloquea Web Audio, continuamos en silencio.
+        }
+      }
+
+      function playTone(type, startFreq, endFreq, duration, volume) {
+        if (!soundEnabled) return;
+        try {
+          ensureAudioContext();
+          if (!audioCtx) return;
+
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+
+          osc.type = type;
+          osc.frequency.setValueAtTime(startFreq, now);
+          osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
+
+          gain.gain.setValueAtTime(volume, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+
+          osc.start(now);
+          osc.stop(now + duration);
+        } catch (err) {
+          // Ignorar errores de audio para no interrumpir la jugabilidad.
+        }
+      }
+
+      function playJumpSound() {
+        playTone("triangle", 260, 560, 0.12, 0.12);
+      }
+
+      function playScoreSound() {
+        playTone("sine", 587, 880, 0.14, 0.08);
+      }
+
+      function playHitSound() {
+        playTone("sawtooth", 180, 55, 0.25, 0.14);
+      }
+
+      soundToggleBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        soundEnabled = !soundEnabled;
+        soundIcon.textContent = soundEnabled ? "🔊" : "🔇";
+        if (soundEnabled) {
+          ensureAudioContext();
+          playTone("sine", 440, 520, 0.08, 0.06);
+        }
+      });
+
+      /* ===================================================================
+         Persistencia de récord con localStorage
+         =================================================================== */
+      const STORAGE_KEY = "test_runner_high_score_v1";
+      let highScore = 0;
+
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved !== null) {
+          const parsed = parseInt(saved, 10);
+          if (!Number.isNaN(parsed) && parsed >= 0) {
+            highScore = parsed;
+          }
+        }
+      } catch (err) {
+        highScore = 0;
+      }
+      highScoreDisplay.textContent = highScore;
+
+      function saveHighScore(value) {
+        if (value > highScore) {
+          highScore = value;
+          highScoreDisplay.textContent = highScore;
+          try {
+            localStorage.setItem(STORAGE_KEY, String(highScore));
+          } catch (err) {
+            // Ignorar si localStorage no está disponible.
+          }
+        }
+      }
+
+      /* ===================================================================
+         Estado del juego y constantes físicas
+         =================================================================== */
+      // Estados posibles: "idle", "playing", "gameover"
+      let gameState = "idle";
+      let width = 720;
+      let height = 315;
+      let groundY = height - 48;
+
+      let score = 0;
+      let scoreFloat = 0;
+      let lastMilestone = 0;
+      let speed = 340; // px/segundo
+      const BASE_SPEED = 340;
+      const MAX_SPEED = 780;
+      const SPEED_INCREASE_PER_SEC = 10;
+
+      const GRAVITY = 2100;
+      const JUMP_VELOCITY = -730;
+
+      // Personaje principal: cubo minimalista con ojos
+      const player = {
+        x: 72,
+        y: 0,
+        size: 38,
+        vy: 0,
+        grounded: true,
+        rotation: 0,
+        blinkTimer: 0
+      };
+
+      let obstacles = [];
+      let particles = [];
+      let stars = [];
+      let spawnTimer = 1.2;
+      let groundOffset = 0;
+      let lastTime = 0;
+      let animationId = null;
+
+      /* ===================================================================
+         Dimensionamiento responsivo del canvas
+         =================================================================== */
+      function initStars() {
+        stars = [];
+        for (let i = 0; i < 28; i++) {
+          stars.push({
+            x: Math.random() * width,
+            y: Math.random() * (groundY - 25),
+            size: Math.random() * 2 + 1,
+            speedFactor: Math.random() * 0.12 + 0.04,
+            alpha: Math.random() * 0.5 + 0.25
+          });
+        }
+      }
+
+      function resizeCanvas() {
+        const rect = gameContainer.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = Math.max(280, Math.floor(rect.width));
+        height = Math.max(200, Math.floor(rect.height));
+
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        groundY = height - Math.max(36, Math.floor(height * 0.15));
+        player.x = Math.max(40, Math.floor(width * 0.11));
+
+        if (player.grounded || player.y + player.size > groundY) {
+          player.y = groundY - player.size;
+          player.vy = 0;
+          player.grounded = true;
+        }
+
+        if (stars.length === 0) {
+          initStars();
+        } else {
+          // Mantener estrellas dentro de los límites al redimensionar
+          for (const s of stars) {
+            if (s.x > width) s.x = Math.random() * width;
+            if (s.y > groundY - 20) s.y = Math.random() * (groundY - 25);
+          }
+        }
+
+        draw();
+      }
+
+      window.addEventListener("resize", resizeCanvas);
+
+      /* ===================================================================
+         Lógica de inicio, salto y reinicio
+         =================================================================== */
+      function resetGame() {
+        score = 0;
+        scoreFloat = 0;
+        lastMilestone = 0;
+        speed = BASE_SPEED;
+        scoreDisplay.textContent = "0";
+
+        player.size = Math.min(40, Math.max(30, Math.floor(height * 0.12)));
+        player.y = groundY - player.size;
+        player.vy = 0;
+        player.grounded = true;
+        player.rotation = 0;
+
+        obstacles = [];
+        particles = [];
+        spawnTimer = 1.05;
+        groundOffset = 0;
+      }
+
+      function startGame() {
+        ensureAudioContext();
+        resetGame();
+        gameState = "playing";
+        overlay.classList.add("hidden");
+        startBtn.textContent = "Reiniciar";
+        lastTime = performance.now();
+      }
+
+      function triggerGameOver() {
+        gameState = "gameover";
+        saveHighScore(score);
+        playHitSound();
+
+        // Pequeña explosión de partículas al chocar
+        for (let i = 0; i < 16; i++) {
+          particles.push({
+            x: player.x + player.size / 2,
+            y: player.y + player.size / 2,
+            vx: (Math.random() - 0.5) * 320,
+            vy: (Math.random() - 0.8) * 300,
+            size: Math.random() * 5 + 3,
+            life: 0.5 + Math.random() * 0.3,
+            color: i % 2 === 0 ? "#38bdf8" : "#f43f5e"
+          });
+        }
+
+        overlayTitle.textContent = "Fin de la partida";
+        overlaySubtitle.textContent = `Puntuación: ${score} · Pulsa Espacio o el botón para reintentar`;
+        overlay.classList.remove("hidden");
+        startBtn.textContent = "Reintentar";
+      }
+
+      function jump() {
+        if (gameState !== "playing") {
+          startGame();
+          return;
+        }
+        if (player.grounded) {
+          player.vy = JUMP_VELOCITY;
+          player.grounded = false;
+          playJumpSound();
+
+          // Partículas de impulso en el suelo
+          for (let i = 0; i < 6; i++) {
+            particles.push({
+              x: player.x + Math.random() * player.size,
+              y: groundY - 2,
+              vx: -speed * 0.25 + (Math.random() - 0.5) * 90,
+              vy: -Math.random() * 110,
+              size: Math.random() * 4 + 2,
+              life: 0.35,
+              color: "#7dd3fc"
+            });
+          }
+        }
+      }
+
+      // Controles de teclado
+      window.addEventListener("keydown", (e) => {
+        if (e.code === "Space" || e.code === "ArrowUp") {
+          e.preventDefault();
+          jump();
+        }
+      });
+
+      // Controles de ratón y pantalla táctil en el área de juego
+      gameContainer.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        jump();
+      });
+
+      startBtn.addEventListener("click", () => {
+        startGame();
+      });
+
+      /* ===================================================================
+         Generación de obstáculos geométricos
+         =================================================================== */
+      function spawnObstacle() {
+        const typeRoll = Math.random();
+        let obs;
+
+        if (typeRoll < 0.48) {
+          // Triángulo (pico)
+          const size = Math.floor(Math.random() * 14) + 28;
+          obs = {
+            kind: "triangle",
+            x: width + 20,
+            y: groundY - size,
+            w: size,
+            h: size
+          };
+        } else if (typeRoll < 0.82) {
+          // Bloque rectangular
+          const w = Math.floor(Math.random() * 16) + 24;
+          const h = Math.floor(Math.random() * 24) + 28;
+          obs = {
+            kind: "block",
+            x: width + 20,
+            y: groundY - h,
+            w,
+            h
+          };
+        } else {
+          // Doble triángulo (un poco más de reto)
+          const size = 26;
+          obs = {
+            kind: "doubleTriangle",
+            x: width + 20,
+            y: groundY - size,
+            w: size * 2 - 4,
+            h: size
+          };
+        }
+
+        obstacles.push(obs);
+
+        // Intervalo adaptable según la velocidad actual
+        const minGap = Math.max(0.68, 1.05 - (speed - BASE_SPEED) / 900);
+        const maxGap = minGap + 0.72;
+        spawnTimer = minGap + Math.random() * (maxGap - minGap);
+      }
+
+      /* ===================================================================
+         Actualización de la simulación
+         =================================================================== */
+      function checkCollision(obs) {
+        // Caja de colisión ligeramente indulgente para que se sienta justo
+        const pad = 5;
+        const px = player.x + pad;
+        const py = player.y + pad;
+        const pw = player.size - pad * 2;
+        const ph = player.size - pad * 2;
+
+        const ox = obs.x + 4;
+        const oy = obs.y + 4;
+        const ow = obs.w - 8;
+        const oh = obs.h - 4;
+
+        return px < ox + ow && px + pw > ox && py < oy + oh && py + ph > oy;
+      }
+
+      function update(dt) {
+        // Actualizar partículas siempre (incluso en Game Over)
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 600 * dt;
+          p.life -= dt;
+          if (p.life <= 0) {
+            particles.splice(i, 1);
+          }
+        }
+
+        // Parpadeo sutil del personaje
+        player.blinkTimer += dt;
+        if (player.blinkTimer > 3.2) {
+          player.blinkTimer = 0;
+        }
+
+        if (gameState !== "playing") {
+          return;
+        }
+
+        // Dificultad progresiva suave
+        speed = Math.min(MAX_SPEED, speed + SPEED_INCREASE_PER_SEC * dt);
+
+        // Desplazamiento del suelo y estrellas de fondo
+        groundOffset = (groundOffset + speed * dt) % 40;
+        for (const s of stars) {
+          s.x -= speed * s.speedFactor * dt;
+          if (s.x < -5) {
+            s.x = width + 5;
+            s.y = Math.random() * (groundY - 25);
+          }
+        }
+
+        // Puntuación basada en distancia/tiempo
+        scoreFloat += dt * (speed / 30);
+        score = Math.floor(scoreFloat);
+        scoreDisplay.textContent = score;
+
+        if (score >= lastMilestone + 100) {
+          lastMilestone += 100;
+          playScoreSound();
+        }
+
+        // Física vertical del jugador
+        player.vy += GRAVITY * dt;
+        player.y += player.vy * dt;
+
+        if (player.y + player.size >= groundY) {
+          player.y = groundY - player.size;
+          player.vy = 0;
+          player.grounded = true;
+          player.rotation = 0;
+        } else {
+          // Ligera inclinación en el aire para darle dinamismo
+          player.rotation = Math.min(0.28, Math.max(-0.22, player.vy / 2200));
+        }
+
+        // Generación y movimiento de obstáculos
+        spawnTimer -= dt;
+        if (spawnTimer <= 0) {
+          spawnObstacle();
+        }
+
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+          const obs = obstacles[i];
+          obs.x -= speed * dt;
+
+          if (checkCollision(obs)) {
+            triggerGameOver();
+            break;
+          }
+
+          if (obs.x + obs.w < -20) {
+            obstacles.splice(i, 1);
+          }
+        }
+      }
+
+      /* ===================================================================
+         Renderizado gráfico en Canvas 2D
+         =================================================================== */
+      function drawRoundedRect(x, y, w, h, r) {
+        const radius = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.arcTo(x + w, y, x + w, y + h, radius);
+        ctx.arcTo(x + w, y + h, x, y + h, radius);
+        ctx.arcTo(x, y + h, x, y, radius);
+        ctx.arcTo(x, y, x + w, y, radius);
+        ctx.closePath();
+      }
+
+      function drawPlayer() {
+        const cx = player.x + player.size / 2;
+        const cy = player.y + player.size / 2;
+        const s = player.size;
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(player.rotation);
+
+        // Sombra suave bajo el cuerpo si está cerca del suelo
+        ctx.fillStyle = "#38bdf8";
+        drawRoundedRect(-s / 2, -s / 2, s, s, 8);
+        ctx.fill();
+
+        // Brillo superior sutil
+        ctx.fillStyle = "rgba(255, 255, 255, 0.2)";
+        drawRoundedRect(-s / 2 + 3, -s / 2 + 3, s - 6, s * 0.3, 5);
+        ctx.fill();
+
+        // Ojos expresivos mirando hacia adelante
+        const isBlinking = player.blinkTimer > 3.05;
+        const eyeY = -s * 0.08;
+        const leftEyeX = s * 0.02;
+        const rightEyeX = s * 0.24;
+
+        ctx.fillStyle = "#082f49";
+        if (isBlinking && gameState !== "gameover") {
+          ctx.fillRect(leftEyeX - 3, eyeY, 6, 2);
+          ctx.fillRect(rightEyeX - 3, eyeY, 6, 2);
+        } else {
+          ctx.beginPath();
+          ctx.arc(leftEyeX, eyeY, 3.6, 0, Math.PI * 2);
+          ctx.arc(rightEyeX, eyeY, 3.6, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Pequeño reflejo en los ojos
+          ctx.fillStyle = "#e0f2fe";
+          ctx.beginPath();
+          ctx.arc(leftEyeX + 1, eyeY - 1, 1.2, 0, Math.PI * 2);
+          ctx.arc(rightEyeX + 1, eyeY - 1, 1.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+
+      function drawObstacle(obs) {
+        if (obs.kind === "block") {
+          ctx.fillStyle = "#f43f5e";
+          drawRoundedRect(obs.x, obs.y, obs.w, obs.h, 5);
+          ctx.fill();
+
+          ctx.strokeStyle = "#fda4af";
+          ctx.lineWidth = 1.5;
+          drawRoundedRect(obs.x + 2, obs.y + 2, obs.w - 4, obs.h - 4, 4);
+          ctx.stroke();
+        } else if (obs.kind === "triangle") {
+          ctx.fillStyle = "#fb923c";
+          ctx.beginPath();
+          ctx.moveTo(obs.x + obs.w / 2, obs.y);
+          ctx.lineTo(obs.x + obs.w, obs.y + obs.h);
+          ctx.lineTo(obs.x, obs.y + obs.h);
+          ctx.closePath();
+          ctx.fill();
+        } else if (obs.kind === "doubleTriangle") {
+          const half = obs.h;
+          ctx.fillStyle = "#f59e0b";
+          // Primer pico
+          ctx.beginPath();
+          ctx.moveTo(obs.x + half / 2, obs.y);
+          ctx.lineTo(obs.x + half, obs.y + obs.h);
+          ctx.lineTo(obs.x, obs.y + obs.h);
+          ctx.closePath();
+          ctx.fill();
+          // Segundo pico
+          const offset = half - 4;
+          ctx.beginPath();
+          ctx.moveTo(obs.x + offset + half / 2, obs.y);
+          ctx.lineTo(obs.x + offset + half, obs.y + obs.h);
+          ctx.lineTo(obs.x + offset, obs.y + obs.h);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+
+      function draw() {
+        // Fondo
+        ctx.fillStyle = "#0b1120";
+        ctx.fillRect(0, 0, width, height);
+
+        // Estrellas / puntos de paralaje
+        for (const s of stars) {
+          ctx.fillStyle = `rgba(148, 163, 184, ${s.alpha})`;
+          ctx.fillRect(s.x, s.y, s.size, s.size);
+        }
+
+        // Línea del suelo
+        ctx.strokeStyle = "#334155";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, groundY);
+        ctx.lineTo(width, groundY);
+        ctx.stroke();
+
+        // Pequeñas marcas en el suelo para sensación de velocidad
+        ctx.fillStyle = "#1e293b";
+        for (let x = -groundOffset; x < width; x += 40) {
+          ctx.fillRect(x, groundY + 10, 18, 4);
+          ctx.fillRect(x + 22, groundY + 22, 8, 3);
+        }
+
+        // Obstáculos
+        for (const obs of obstacles) {
+          drawObstacle(obs);
+        }
+
+        // Jugador
+        drawPlayer();
+
+        // Partículas
+        for (const p of particles) {
+          ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 2));
+          ctx.fillStyle = p.color;
+          ctx.fillRect(p.x, p.y, p.size, p.size);
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      /* ===================================================================
+         Bucle principal de animación
+         =================================================================== */
+      function gameLoop(now) {
+        const rawDt = (now - lastTime) / 1000;
+        lastTime = now;
+        const dt = Math.min(0.05, Math.max(0, rawDt));
+
+        update(dt);
+        draw();
+
+        animationId = requestAnimationFrame(gameLoop);
+      }
+
+      window.onload = function () {
+        resizeCanvas();
+        lastTime = performance.now();
+        animationId = requestAnimationFrame(gameLoop);
+      };
+    })();
+  </script>
+</body>
+</html>
